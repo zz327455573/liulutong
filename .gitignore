@@ -1,0 +1,20 @@
+# 六路通 .gitignore
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# IDE
+.idea/
+.vscode/
+*.sublime-*
+
+# Temp
+*.log
+*.tmp
+
+# Secrets
+.env
+*.env.local

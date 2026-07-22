@@ -1,0 +1,42 @@
+const WebSocket = require('ws');
+const http = require('http');
+
+http.get('http://127.0.0.1:9222/json', res => {
+  let d = ''; res.on('data', c => d += c);
+  res.on('end', () => {
+    const tabs = JSON.parse(d);
+    const page = tabs.find(t => t.type === 'page' && t.url.includes('baijiahao'));
+    if (!page) { console.log('no baijiahao tab'); process.exit(1); }
+    const ws = new WebSocket(page.webSocketDebuggerUrl, {max_size:10*1024*1024});
+    ws.on('open', async () => {
+      let mid = 1;
+      const cmd = (m, p={}) => new Promise(r => {
+        const id = mid++;
+        const h = raw => { const msg = JSON.parse(raw); if (msg.id === id) { ws.off('message', h); r(msg.result); } };
+        ws.on('message', h);
+        ws.send(JSON.stringify({id, method:m, params:p}));
+      });
+
+      const {sessionId} = await cmd('Target.attachToTarget', {targetId: page.id, flatten: true});
+
+      // .focus on title
+      await cmd('Runtime.evaluate', {
+        expression: `var t=document.querySelector('[data-lexical-editor]'); t.focus(); var s=window.getSelection(); s.selectAllChildren(t); s.collapseToStart(); 'focused';`,
+        returnByValue: true
+      }, sessionId);
+
+      // Insert title
+      const title = '推拉门卡顿别硬推！老师傅教你3步保养多用5年';
+      await cmd('Input.insertText', {text: title}, sessionId);
+      console.log('Title inserted');
+
+      // Verify
+      const ver = await cmd('Runtime.evaluate', {
+        expression: `document.querySelector('[data-lexical-editor]').innerText`,
+        returnByValue: true
+      }, sessionId);
+      console.log('Verify title:', JSON.stringify(ver.result.value));
+      ws.close();
+    });
+  });
+});
